@@ -2,16 +2,24 @@
 param(
     [string]$ProjectId = "church-gibu-server",
     [string]$DatabaseId = "(default)",
-    [string]$OutputPath = (Join-Path $PSScriptRoot ("exports\donationApplications-{0}.json" -f (Get-Date -Format "yyyyMMdd-HHmmss-fff"))),
+    [string]$OutputPath,
     [string]$GcloudPath = "gcloud"
 )
 
 $ErrorActionPreference = "Stop"
 
+if (-not $PSBoundParameters.ContainsKey("OutputPath")) {
+    $OutputPath = Join-Path $PSScriptRoot ("exports\donationApplications-{0}.json" -f (Get-Date -Format "yyyyMMdd-HHmmss-fff"))
+}
+
 $null = Get-Command $GcloudPath -ErrorAction Stop
 $outputFile = [System.IO.Path]::GetFullPath($OutputPath)
 if (Test-Path -LiteralPath $outputFile) {
     throw "Output already exists. Choose a new OutputPath."
+}
+$csvFile = [System.IO.Path]::ChangeExtension($outputFile, ".csv")
+if ($csvFile -eq $outputFile -or (Test-Path -LiteralPath $csvFile)) {
+    throw "CSV output already exists or matches OutputPath. Choose a new OutputPath."
 }
 
 $token = & $GcloudPath auth print-access-token "--project=$ProjectId" --quiet
@@ -64,3 +72,4 @@ try {
 }
 
 Write-Output ("Exported {0} documents to {1}" -f $documents.Count, $outputFile)
+& (Join-Path $PSScriptRoot "Convert-DonationApplicationsToCsv.ps1") -InputPath $outputFile -OutputPath $csvFile
